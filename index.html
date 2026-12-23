@@ -54,15 +54,17 @@ small{font-size:14px;color:var(--dim)}
 #stick{position:absolute;left:calc(26px + var(--l));bottom:calc(34px + var(--b));width:124px;height:124px;border-radius:50%;border:2px solid #ffffff55;background:#ffffff14}
 #stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffff80}
 .touch #goal{left:calc(16px + var(--l));top:calc(12px + var(--t));right:calc(196px + var(--r));font-size:15px;line-height:1.25}
-.touch #ammo{right:auto;bottom:auto;left:calc(16px + var(--l));top:calc(96px + var(--t));max-width:150px;justify-content:start;gap:5px}
+.touch #ammo{right:auto;bottom:auto;left:calc(16px + var(--l));top:calc(96px + var(--t));max-width:none;flex-wrap:nowrap;justify-content:start;gap:5px}
 .touch #ammo i{width:9px;height:26px}
 .touch #stam{bottom:calc(14px + var(--b));left:calc(18px + var(--l))}
-.touch #say{bottom:auto;top:27%;font-size:17px}
+.touch #say{bottom:auto;top:max(27%,134px + var(--t));font-size:17px}
 .touch #map{top:46%}
 @media(max-width:620px){#menu>:last-child{margin-bottom:0}#menu{gap:12px;background:linear-gradient(0deg,#06090c 0,#06090cee 52%,#06090c00 74%)}}
-@media(max-height:480px){.screen{gap:9px;font-size:15px;line-height:1.35;padding-top:calc(12px + var(--t));padding-bottom:calc(12px + var(--b))}.screen>*{max-width:min(470px,52vw)}.touch #say{width:54vw}h1,h2{font-size:28px}#menu .row{order:1}#menu .keys,#tkeys,#menu .set,#best{order:2}#menu>:first-child{margin-top:0}
-  .touch #ammo{top:calc(66px + var(--t))}.touch #say{top:24%}.touch #map{top:50%}}
-@media(max-width:350px){#stick{left:4px}#touch .use{right:112px;width:60px;height:60px}.touch #goal{font-size:14px}.touch #goal span{font-size:14px}.touch #ammo{top:calc(112px + var(--t))}.touch #say{top:31%}}
+@media(max-height:480px){.screen{gap:9px;font-size:15px;line-height:1.35;padding-top:calc(12px + var(--t));padding-bottom:calc(12px + var(--b))}.screen>*{max-width:min(470px,52vw)}h1,h2{font-size:28px}#menu .row{order:1}#menu .keys,#tkeys,#menu .set,#best{order:2}#menu>:first-child{margin-top:0}
+  .touch #goal{font-size:14px}.touch #goal span{font-size:14px}.touch #ammo{top:calc(70px + var(--t))}
+  .touch #say{top:calc(66px + var(--t));left:calc(196px + var(--l));right:calc(16px + var(--r));width:auto;transform:none;font-size:14px;line-height:1.3}
+  #touch .creep{right:calc(198px + var(--r));bottom:calc(28px + var(--b))}.touch #map{top:50%}}
+@media(max-width:350px){#stick{left:4px}#touch .use{right:112px;width:60px;height:60px}.touch #goal{font-size:14px}.touch #goal span{font-size:14px}.touch #ammo{top:calc(112px + var(--t))}.touch #say{top:max(31%,150px + var(--t))}}
 </style>
 </head>
 <body>
@@ -418,7 +420,7 @@ function view(t){
 let slow=0,frames=0;
 function pace(d){if(mode!=='play'||d<=0||d>.25)return;slow+=d;if(++frames<50)return;const avg=slow/frames;slow=frames=0;
   if(avg>.03){if(ratio>.8){ratio=Math.max(.75,ratio-.25);R.setPixelRatio(ratio);size()}else if(torch.castShadow)torch.castShadow=false}}
-function loop(ms){const t=ms/1000;pace(t-last);const dt=Math.min(.05,t-last||.016);last=t;step(dt);view(t);requestAnimationFrame(loop)}
+function loop(ms){const t=ms/1000;pace(t-last);const v=$('view');if(sized!==v.clientWidth+'x'+v.clientHeight)size();const dt=Math.min(.05,t-last||.016);last=t;step(dt);view(t);requestAnimationFrame(loop)}
 
 function drawMap(){const g=$('map').getContext('2d'),s=30;g.clearRect(0,0,750,570);MAP.forEach((r,z)=>[...r].forEach((k,x)=>{if(!seen.has(z*W+x)&&k!=='X')return;g.fillStyle=k==='#'?'#35545b':k==='X'?'#59ff9c':k==='H'?'#ff3d81':k in HALF?'#5b6d6b':'#12262b';g.fillRect(x*s,z*s,s-1,s-1)}));
   for(const it of items)if(seen.has(cell(it.z)*W+cell(it.x))){g.fillStyle=it.kind==='ammo'?'#ffd257':'#2fe0c8';g.beginPath();g.arc(it.x/C*s,it.z/C*s,8,0,7);g.fill()}
@@ -442,11 +444,14 @@ function touchUI(){document.body.classList.toggle('touch',touch);document.queryS
 function dropTouches(){joy.x=joy.y=0;sk=lk=null;sb.style.cssText='';sb.firstElementChild.style.transform='';document.querySelectorAll('#touch .down').forEach(b=>b.classList.remove('down'))}
 addEventListener('pointerdown',e=>setTouch(e.pointerType!=='mouse'),true); // whichever input was used last wins
 $('view').addEventListener('pointerdown',e=>{if(mode!=='play')return;
-  if(touch){if(e.clientX<innerWidth*.45&&sk===null){sk=e.pointerId;const h=innerHeight,q=62; // the stick appears under the thumb
-      sb.style.cssText=`left:${Math.max(4,e.clientX-q)}px;top:${Math.min(h-q*2-4,Math.max(4,e.clientY-q))}px;bottom:auto`;moveStick(e)}
+  if(touch){if(e.clientX<innerWidth*.45&&sk===null){sk=e.pointerId;skx=e.clientX;sky=e.clientY;placeStick();moveStick(e)}
     else if(!lk)lk={id:e.pointerId,x:e.clientX,y:e.clientY,m:0};return}
   if(e.button)return;if(locked)fire();else if(dragLook)lk={id:e.pointerId,x:e.clientX,y:e.clientY,m:0,mouse:1};else lock()});
-function moveStick(e){const r=sb.getBoundingClientRect(),q=r.width/2;let x=(e.clientX-r.left-q)/q*1.25,y=(e.clientY-r.top-q)/q*1.25;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}const dead=l<.14;joy.x=dead?0:x;joy.y=dead?0:y;sb.firstElementChild.style.transform=`translate(${x*40}px,${y*40}px)`}
+let skx=0,sky=0; // where the thumb landed
+function placeStick(){sb.style.cssText='';const r=sb.getBoundingClientRect(),d=r.width,edge=Math.min(...['use','run','creep'].map(n=>document.querySelector('#touch .'+n).getBoundingClientRect().left));
+  const lo=Math.max(4,r.left-22),hi=Math.max(lo,edge-d-6),bot=r.top+10,top=Math.min(bot,innerHeight>480?innerHeight*.5:100);
+  sb.style.cssText=`left:${Math.max(lo,Math.min(hi,skx-d/2))}px;top:${Math.max(top,Math.min(bot,sky-d/2))}px;bottom:auto`}
+function moveStick(e){let x=(e.clientX-skx)/48,y=(e.clientY-sky)/48;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}const dead=l<.14;joy.x=dead?0:x;joy.y=dead?0:y;sb.firstElementChild.style.transform=`translate(${x*36}px,${y*36}px)`}
 addEventListener('pointermove',e=>{if(e.pointerId===sk)moveStick(e);else if(lk&&e.pointerId===lk.id){const dx=e.clientX-lk.x,dy=e.clientY-lk.y;lk.x=e.clientX;lk.y=e.clientY;lk.m+=Math.abs(dx)+Math.abs(dy);if(mode==='play')look(dx,dy,.0052)}});
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId===sk){sk=null;joy.x=joy.y=0;sb.style.cssText='';sb.firstElementChild.style.transform=''}else if(lk&&e.pointerId===lk.id){const l=lk;lk=null;if(l.mouse&&l.m<6&&n==='pointerup')fire()}});
 document.querySelectorAll('#touch button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('down');act[b.dataset.t]();
@@ -458,7 +463,8 @@ addEventListener('contextmenu',e=>e.preventDefault());
 $('start').onclick=()=>start(false);$('hard').onclick=()=>start(true);$('again').onclick=()=>start(hard);
 $('resume').onclick=()=>{audio();screenTo('play');lock()};$('quit').onclick=$('home').onclick=()=>{reset(false);screenTo('menu')};
 $('vol').oninput=()=>{if(master)master.gain.value=+$('vol').value};
-function size(){const v=$('view'),w=v.clientWidth||innerWidth,h=v.clientHeight||innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=cam.aspect<.8?90:72;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+let tall=innerHeight>innerWidth,sized='';function size(){if(tall!==innerHeight>innerWidth){tall=!tall;dropTouches()} // turning the phone lets go of the stick
+  const v=$('view'),w=v.clientWidth||innerWidth,h=v.clientHeight||innerHeight;sized=w+'x'+h;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=cam.aspect<.8?90:72;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
 
 touchUI();reset(false);screenTo('menu');best();
 const ready=()=>{signs();$('start').disabled=$('hard').disabled=false;$('start').textContent='Start the night shift'};
